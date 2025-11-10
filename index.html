@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Pátio Mottu - [AO VIVO]</title>
+    <style>
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #121212;
+            color: #e0e0e0;
+            margin: 0;
+            padding: 20px;
+        }
+        h1 { 
+            color: #FA0046; /* Cor da Mottu */
+            text-align: center;
+        }
+        #container {
+            display: flex;
+            gap: 20px;
+        }
+        #patio {
+            display: grid;
+            /* Define um grid de 10 linhas x 20 colunas */
+            grid-template-rows: repeat(10, 1fr);
+            grid-template-columns: repeat(20, 1fr);
+            width: 80vw;
+            height: 70vh;
+            border: 2px solid #FA0046;
+            background-color: #2a2a2a;
+            border-radius: 8px;
+            padding: 5px;
+            gap: 2px;
+        }
+        .moto {
+            width: 100%;
+            height: 100%;
+            border-radius: 4px;
+            box-sizing: border-box; /* Garante que a borda não aumente o tamanho */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            color: #121212;
+            transition: all 0.5s ease;
+        }
+        
+        /* Classes de Status (baseado no seu simulador IoT) */
+        .status-detectada { background-color: #888888; border: 2px solid #555; }
+        .status-disponível { background-color: #2ECC71; border: 2px solid #27AE60; }
+        .status-em-manutenção { background-color: #F1C40F; border: 2px solid #F39C12; }
+        .status-alugada-ligada { background-color: #3498DB; border: 2px solid #2980B9; }
+        .status-alugada-desligada { background-color: #E74C3C; border: 2px solid #C0392B; }
+        
+        #log {
+            width: 20vw;
+            height: 70vh;
+            background: #2a2a2a;
+            border: 1px solid #444;
+            padding: 10px;
+            overflow-y: auto;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 12px;
+        }
+        #log-titulo { font-weight: bold; border-bottom: 1px solid #FA0046; padding-bottom: 5px; }
+        #log-content { margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <h1>Mottu - Monitoramento de Pátio em Tempo Real</h1>
+    
+    <div id="container">
+        <div id="patio"></div>
+        
+        <div id="log">
+            <div id="log-titulo">Dados da API (Atualiza a cada 5s):</div>
+            <pre id="log-content"></pre>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. CONFIGURAÇÃO ---
+        
+        // !!! ATENÇÃO: COLOQUE SEU LINK DO NGROK AQUI !!!
+        const API_URL = "https://deneen-mugwumpish-excursively.ngrok-free.dev/api/patio/visualizar";
+        
+        // Elementos da Página
+        const patioEl = document.getElementById('patio');
+        const logEl = document.getElementById('log-content');
+        
+        // --- 2. FUNÇÃO PRINCIPAL ---
+        async function buscarEdesenharMotos() {
+            try {
+                // 1. Buscar os dados na API .NET
+               const response = await fetch(API_URL, {
+                headers: {
+                'ngrok-skip-browser-warning': 'true'
+                    }
+                });
+                // --- FIM DA CORREÇÃO ---
+
+                if (!response.ok) {
+                    throw new Error(`Erro na API: ${response.status} ${response.statusText}`);
+                }
+                const motos = await response.json();
+                
+                // 2. Mostrar os dados brutos no Log
+                logEl.textContent = JSON.stringify(motos, null, 2);
+                
+                // 3. Limpar o pátio antigo
+                patioEl.innerHTML = '';
+                
+                // 4. Desenhar as motos no pátio
+                motos.forEach(moto => {
+                    const motoEl = document.createElement('div');
+                    motoEl.className = 'moto';
+                    
+                    // Define o texto (ex: MOTO-ID-1)
+                    motoEl.textContent = moto.visaoId || 'ID-N/A';
+                    
+                    // Define a cor (Classe CSS) com base no Status
+                    const statusClass = 'status-' + (moto.status || 'detectada').toLowerCase()
+                                            .replace(' (', '-').replace(')', '').replace('ç', 'c');
+                    motoEl.classList.add(statusClass);
+
+                    // --- Mapeamento de Posição (Exemplo) ---
+                    // Pega o ID numérico da moto (ex: "MOTO-ID-1" -> 1)
+                    const idNum = parseInt(moto.visaoId.split('-')[2] || '0');
+                    
+                    // Mapeia PosicaoX (ex: 2638) para uma coluna de 1 a 20
+                    const gridCol = (Math.floor(moto.posicaoX / 50) % 20) + 1;
+                    
+                    // Mapeia o ID da moto para uma linha de 1 a 10
+                    const gridRow = (idNum % 10) + 1;
+
+                    motoEl.style.gridColumnStart = gridCol;
+                    motoEl.style.gridRowStart = gridRow;
+                    
+                    patioEl.appendChild(motoEl);
+                });
+
+            } catch (error) {
+                logEl.textContent = `ERRO AO CONECTAR NA API:\n${error.message}\n\nVerifique se o ngrok está rodando e se o link da API está correto.`;
+            }
+        }
+
+        // --- 3. INICIAR ---
+        
+        // Chama a função a cada 5 segundos
+        setInterval(buscarEdesenharMotos, 5000);
+        
+        // Chama a função imediatamente ao carregar a página
+        buscarEdesenharMotos();
+
+    </script>
+</body>
+</html>
